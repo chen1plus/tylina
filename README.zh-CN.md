@@ -35,10 +35,16 @@ Tylina 是一款以文档为中心的 [Typst](https://typst.app/) 编辑器，�
 Web 工作区保存在当前浏览器中，可以下载工作区 ZIP 留存副本。
 AI 是可选功能，使用你配置的服务和 API key；模型请求直接发给相应服务商。
 
+### Windows 常见问题
+
+- **安装后找不到 Tylina？** 请按 Windows 系统类型选择安装包：ARM64 用 `win-arm64.exe`，x64 用 `win-x64.exe`。下载的 EXE 是安装程序，不是安装后的应用。可以从「开始」菜单或桌面快捷方式启动 Tylina，也可以检查安装时选定的目录。如果仍无法启动，请查看 Windows 安全中心的「保护历史记录」，不要关闭防护或添加排除项。反馈时请附上 Windows 版本、安装包文件名，并注明是快捷方式还是安装后的应用文件缺失。
+- **Oh My Posh 图标显示成方框？** 在提供「设置 → 终端 → 终端字体」的版本中，输入已安装的 Nerd Font 的准确字体名称，例如 `Hack Nerd Font Mono, monospace`。清空输入框可恢复默认。Tylina 不会代为安装字体。
+
 ## 开发与接入
 
 Web 与 Electron 共用编辑器，通过独立的宿主适配层处理存储、菜单和运行时能力。
 其他 Web 平台也可以通过嵌入 SDK 接入同一个编辑器。
+共用的原生/WASM Rust 引擎 [tylina-tinymist](crates/tylina-tinymist/) 就在本仓库中，基于我们固定版本的 [Tinymist 分支](vendor/tinymist) 构建。[Tinymist Tylina VS Code 集成](https://github.com/tylina/tinymist-tylina) 则是独立的适配层。
 
 [开发指南](docs/development.md) · [Web 开发](docs/web-development.md) · [嵌入 API](packages/embed/README.md) · [版本发布](docs/releasing.md)
 

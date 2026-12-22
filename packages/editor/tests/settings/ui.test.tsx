@@ -19,6 +19,8 @@ import type {
   ManagedSkillsApi
 } from '@tylina/editor-host/managed-skills'
 import { MAX_MANAGED_SKILL_ARCHIVE_BYTES } from '@tylina/editor-host/managed-skills'
+import { EditorHostProvider } from '../../src/app/editor-host'
+import type { EditorHost } from '@tylina/editor-host'
 import { createDeferred } from '../test-support/deferred'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean })
@@ -57,7 +59,7 @@ describe('AppSettingsModal', () => {
   })
 
   test('updates source family and source/Agent text sizes from Editing settings', async () => {
-    const { container, onUpdate } = renderSettings()
+    const { container, onUpdate } = renderSettings({ platform: 'win32' })
     await act(async () => findButton(container, 'Editing & Input').click())
 
     const family = container.querySelector<HTMLInputElement>(
@@ -75,8 +77,17 @@ describe('AppSettingsModal', () => {
     const sourceSize = container.querySelector<HTMLInputElement>(
       'input[aria-label="Source font size"]'
     )
+    expect(sourceSize?.type).toBe('text')
+    expect(sourceSize?.inputMode).toBe('numeric')
+    await act(async () => setInputValue(sourceSize, '1e1'))
+    expect(onUpdate).not.toHaveBeenCalledWith({ id: 'source-font-size', value: 10 })
     await act(async () => setInputValue(sourceSize, '16'))
     expect(onUpdate).toHaveBeenCalledWith({ id: 'source-font-size', value: 16 })
+    await act(async () => {
+      sourceSize?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))
+    })
+    expect(onUpdate).toHaveBeenCalledWith({ id: 'source-font-size', value: 17 })
+
 
     const aiSize = container.querySelector<HTMLInputElement>(
       'input[aria-label="Agent message and prompt size"]'
@@ -215,6 +226,14 @@ describe('AppSettingsModal', () => {
       workspaceRootPath: '/workspace/paper'
     }))
 
+    expect(container.querySelector('input[type="file"]')).toBeNull()
+    await act(async () => findButton(container, 'Choose ZIP…').click())
+    const canceledInput = container.querySelector<HTMLInputElement>('input[type="file"]')
+    expect(canceledInput).not.toBeNull()
+    await act(async () => canceledInput?.dispatchEvent(new Event('cancel', { bubbles: true })))
+    expect(container.querySelector('input[type="file"]')).toBeNull()
+    expect(managedSkills.prepareArchive).not.toHaveBeenCalled()
+    await act(async () => findButton(container, 'Choose ZIP…').click())
     const input = container.querySelector<HTMLInputElement>('input[type="file"]')
     const file = new File([new Uint8Array([1, 2, 3])], 'lab-policy.zip', {
       type: 'application/zip'
@@ -222,6 +241,7 @@ describe('AppSettingsModal', () => {
     Object.defineProperty(input, 'files', { configurable: true, value: [file] })
     await act(async () => input?.dispatchEvent(new Event('change', { bubbles: true })))
     await vi.waitFor(() => expect(managedSkills.prepareArchive).toHaveBeenCalled())
+    expect(container.querySelector('input[type="file"]')).toBeNull()
     expect(managedSkills.prepareArchive).toHaveBeenCalledWith(expect.objectContaining({
       scope: 'user',
       workspaceRootPath: '/workspace/paper',
@@ -245,6 +265,45 @@ describe('AppSettingsModal', () => {
     expect(container.textContent).toContain('Enabled')
   })
 
+  test('uses an owned desktop chooser, allows cancellation and requires review before installation', async () => {
+    const review = managedSkillReview()
+    const selection = createDeferred<ManagedSkillInstallReview | null>()
+    const managedSkills: ManagedSkillsApi = {
+      list: vi.fn(async () => []),
+      review: vi.fn(),
+      chooseArchive: vi.fn()
+        .mockReturnValueOnce(selection.promise)
+        .mockResolvedValueOnce(review),
+      prepareArchive: vi.fn(),
+      commitArchive: vi.fn(),
+      setEnabled: vi.fn(),
+      setTrust: vi.fn(),
+      remove: vi.fn()
+    }
+    const { container } = renderSettings({ managedSkills })
+    await act(async () => findButton(container, 'MCP & Skills').click())
+    expect(container.querySelector('input[type="file"]')).toBeNull()
+    await act(async () => findButton(container, 'Choose ZIP…').click())
+    expect(managedSkills.chooseArchive).toHaveBeenCalledWith({
+      scope: 'user', workspaceRootPath: '/workspace/paper'
+    })
+    const button = container.querySelector<HTMLButtonElement>('.appSettingsManagedSkillInstall button')
+    expect(button?.disabled).toBe(true)
+    expect(container.querySelector('input[type="file"]')).toBeNull()
+    await act(async () => selection.resolve(null))
+    expect(button?.disabled).toBe(false)
+    expect(container.querySelector('.appSettingsSkillReview')).toBeNull()
+    await act(async () => findButton(container, 'Choose ZIP…').click())
+    expect(container.querySelector('input[type="file"]')).toBeNull()
+    expect(container.textContent).toContain('# Lab Policy')
+    expect(container.textContent).toContain('references/policy.md')
+    expect(managedSkills.prepareArchive).not.toHaveBeenCalled()
+    expect(managedSkills.commitArchive).not.toHaveBeenCalled()
+    await act(async () => findButton(container, 'Cancel').click())
+    expect(container.querySelector('.appSettingsSkillReview')).toBeNull()
+    expect(managedSkills.commitArchive).not.toHaveBeenCalled()
+  })
+
   test('rejects an oversized Skill ZIP before reading or sending its bytes', async () => {
     const managedSkills: ManagedSkillsApi = {
       list: vi.fn(async () => []),
@@ -257,6 +316,8 @@ describe('AppSettingsModal', () => {
     }
     const { container } = renderSettings({ managedSkills })
     await act(async () => findButton(container, 'MCP & Skills').click())
+    expect(container.querySelector('input[type="file"]')).toBeNull()
+    await act(async () => findButton(container, 'Choose ZIP…').click())
     const input = container.querySelector<HTMLInputElement>('input[type="file"]')
     const file = new File([], 'too-large.zip', { type: 'application/zip' })
     Object.defineProperty(file, 'size', {
@@ -451,11 +512,12 @@ describe('AppSettingsModal', () => {
 function renderSettings({
   onUpdate = vi.fn(async (_update: AppSettingsUpdate) => undefined),
   onClose = vi.fn(() => undefined),
-  managedSkills
+  managedSkills, platform
 }: {
   onUpdate?: (update: AppSettingsUpdate) => Promise<void>
   onClose?: () => void
   managedSkills?: ManagedSkillsApi
+  platform?: string
 } = {}): {
   container: HTMLDivElement
   onUpdate: (update: AppSettingsUpdate) => Promise<void>
@@ -466,6 +528,7 @@ function renderSettings({
   const root = createRoot(container)
   roots.push(root)
   const render = (workspaceRootPath: string) => root.render(
+    <EditorHostProvider host={platform ? ({ platform } as EditorHost) : undefined}>
     <AppSettingsModal
       values={values}
       managedSkills={managedSkills}
@@ -473,6 +536,7 @@ function renderSettings({
       onUpdate={onUpdate}
       onClose={onClose}
     />
+    </EditorHostProvider>
   )
   act(() => render('/workspace/paper'))
   return { container, onUpdate, rerender: render }

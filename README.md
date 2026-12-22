@@ -35,10 +35,16 @@ Browse the template library, bring your own Typst project, or ask your AI assist
 Web workspaces are stored in this browser. Download a workspace ZIP to keep a portable copy.
 AI is optional and uses your configured provider and API key; model requests go to that provider.
 
+### Windows troubleshooting
+
+- **Can't find Tylina after installing?** Choose the installer for your Windows system type: `win-arm64.exe` for ARM64 or `win-x64.exe` for x64. The downloaded EXE is the installer, not the installed app. Launch **Tylina** from Start or the desktop shortcut, or check the installation folder selected in setup. If it still won't open, check Windows Security's **Protection history** without disabling protection or adding an exclusion. When reporting the problem, include the Windows version, installer filename, and whether the shortcut or installed app is missing.
+- **Oh My Posh icons show as boxes?** In builds with **Settings → Terminal → Terminal font family**, enter the exact family name of an installed Nerd Font, such as `Hack Nerd Font Mono, monospace`. Clear the field to restore the default. Tylina doesn't install fonts for you.
+
 ## Build and integrate
 
 The Web and Electron apps share the editor, with separate host adapters for storage, menus, and runtime capabilities.
 The embedding SDK lets other Web platforms host the same editor.
+The shared native/WASM Rust engine, [tylina-tinymist](crates/tylina-tinymist/), is part of this repository and builds against our [pinned Tinymist fork](vendor/tinymist). The [Tinymist Tylina VS Code integration](https://github.com/tylina/tinymist-tylina) is a separate adapter.
 
 [Development guide](docs/development.md) · [Web development](docs/web-development.md) · [Embedding API](packages/embed/README.md) · [Releases](docs/releasing.md)
 
