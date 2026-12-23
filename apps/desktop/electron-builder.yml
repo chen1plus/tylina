@@ -2,10 +2,9 @@ appId: orangex4.tylina
 productName: Tylina
 asar: true
 compression: maximum
-electronLanguages:
-  - en
-  - zh_CN
-  - zh_TW
+# Electron native UI selects the OS locale independently of Tylina's
+# translations. Keep the full Chromium locale packs: pruning them can cause
+# native renderer crashes when controls address localized strings.
 
 directories:
   output: ../../release

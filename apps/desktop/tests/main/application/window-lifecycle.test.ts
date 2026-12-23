@@ -41,10 +41,12 @@ describe('application window lifecycle', () => {
       show: vi.fn(),
       webContents
     })
+    const onRendererGone = vi.fn()
     const lifecycle = new ApplicationWindowLifecycle({
       app: app as unknown as App,
       ipcMain: ipcMain as unknown as IpcMain,
-      getWindow: () => window as unknown as BrowserWindow
+      getWindow: () => window as unknown as BrowserWindow,
+      onRendererGone
     })
     lifecycle.register()
     lifecycle.attachWindow(window as unknown as BrowserWindow)
@@ -53,10 +55,11 @@ describe('application window lifecycle', () => {
       { sender: webContents }
     )
 
-    webContents.emit('render-process-gone', {}, { reason: 'crashed' })
+    webContents.emit('render-process-gone', {}, { reason: 'crashed', exitCode: -1073741819 })
     const closeEvent = { preventDefault: vi.fn() }
     window.emit('close', closeEvent)
 
+    expect(onRendererGone).toHaveBeenCalledWith(window, { reason: 'crashed', exitCode: -1073741819 }, false)
     expect(closeEvent.preventDefault).not.toHaveBeenCalled()
     expect(webContents.send).not.toHaveBeenCalledWith(
       APPLICATION_LIFECYCLE_CHANNELS.beforeClose,
@@ -81,10 +84,12 @@ describe('application window lifecycle', () => {
       show: vi.fn(),
       webContents
     })
+    const onRendererGone = vi.fn()
     const lifecycle = new ApplicationWindowLifecycle({
       app: app as unknown as App,
       ipcMain: ipcMain as unknown as IpcMain,
-      getWindow: () => window as unknown as BrowserWindow
+      getWindow: () => window as unknown as BrowserWindow,
+      onRendererGone
     })
     lifecycle.register()
     lifecycle.attachWindow(window as unknown as BrowserWindow)
@@ -94,8 +99,9 @@ describe('application window lifecycle', () => {
     )
     window.emit('close', { preventDefault: vi.fn() })
 
-    webContents.emit('render-process-gone', {}, { reason: 'crashed' })
+    webContents.emit('render-process-gone', {}, { reason: 'crashed', exitCode: -1073741819 })
 
+    expect(onRendererGone).toHaveBeenCalledWith(window, { reason: 'crashed', exitCode: -1073741819 }, true)
     expect(window.close).toHaveBeenCalledOnce()
   })
 

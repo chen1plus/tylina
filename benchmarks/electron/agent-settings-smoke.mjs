@@ -76,6 +76,31 @@ try {
     `Boolean(document.querySelector('[data-testid="tylina-root"]'))`,
     { timeoutMs: 60_000, description: 'the Tylina editor window' }
   )
+  if (process.platform === 'win32' && packaged) {
+    stage = 'exercise native localized inputs in the real packaged renderer'
+    const nativeInputs = await evaluateCdp(client, `(() => {
+      const picker = document.createElement('input')
+      picker.type = 'file'
+      picker.hidden = true
+      const number = document.createElement('input')
+      number.type = 'number'
+      number.min = '1'
+      number.value = '0'
+      document.body.append(picker, number)
+      try {
+        return { file: picker.type, number: number.type, validity: number.validationMessage.length > 0 }
+      } finally {
+        picker.remove()
+        number.remove()
+      }
+    })()`)
+    if (nativeInputs?.file !== 'file' || nativeInputs?.number !== 'number' || !nativeInputs.validity) {
+      throw new Error('Expected native localized inputs and validation to remain available')
+    }
+    await delay(250)
+    await waitForCdpValue(client, `Boolean(document.querySelector('[data-testid="tylina-root"]'))`,
+      { timeoutMs: 5_000, description: 'the editor to remain responsive after native input creation' })
+  }
   await evaluateCdp(
     client,
     'window.tylina?.editorSettings.showSettings("agent")'

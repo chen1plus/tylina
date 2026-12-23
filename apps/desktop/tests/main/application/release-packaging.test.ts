@@ -70,13 +70,11 @@ describe('desktop release packaging', () => {
     expect(config).toContain('node_modules/@napi-rs/canvas-*/**/*')
   })
 
-  test('keeps only supported UI locales in packaged Electron', () => {
+  test('does not prune Electron locale packs independently of app localization', () => {
     const config = readFileSync(electronBuilderConfigPath, 'utf8')
-
+    const workflow = readFileSync(releaseWorkflowPath, 'utf8')
     expect(config).toContain('compression: maximum')
-    expect(config).toContain('electronLanguages:')
-    expect(config).toContain('  - en')
-    expect(config).toContain('  - zh_CN')
-    expect(config).toContain('  - zh_TW')
+    expect(config).not.toMatch(/^electronLanguages:/m)
+    expect(workflow).toContain('node scripts/verify-electron-locales.mjs')
   })
 })

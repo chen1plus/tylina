@@ -327,6 +327,10 @@ jobs:
       - name: Verify reviewed native notices in packaged desktop resources
         run: node scripts/desktop-native-notices.mjs verify
 
+      - name: Verify full packaged Electron locale resources
+        if: matrix.platform == 'Windows'
+        run: node scripts/verify-electron-locales.mjs
+
       - name: Audit packaged size
         run: pnpm audit:desktop-package -- --require-artifact
 
