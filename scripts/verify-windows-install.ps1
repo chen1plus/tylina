@@ -83,6 +83,8 @@ if ($target -ne $exe -or $shortcut.Arguments) {
 Write-Output "Current-user Start shortcut target verified: $target"
 & node scripts/verify-windows-payload-arch.mjs $arch $installPath
 if ($LASTEXITCODE -ne 0) { throw 'Installed Windows executable architecture verification failed.' }
+& node scripts/verify-electron-locales.mjs $installPath
+if ($LASTEXITCODE -ne 0) { throw 'Installed Electron locale verification failed.' }
 
 # Exercise the actual executable resolved from the shortcut, not win-unpacked.
 # The existing Settings smoke launches with a unique disposable user profile.

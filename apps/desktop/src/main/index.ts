@@ -3,7 +3,7 @@ import { WORKSPACE_LINK_CHANNELS } from '@tylina/editor-host/workspace-links'
 import { createDesktopEngineOperations } from './engine-operations'
 import { registerEditorTypographySettings } from './editor-typography'
 import { registerEditorSettingsIpc } from './editor-settings-ipc'
-import { app, BrowserWindow, clipboard, ipcMain, Menu, nativeTheme, net, shell } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeTheme, net, shell } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 
@@ -63,6 +63,7 @@ import type {
 import type { EditorClipboardPayload } from '@tylina/editor-host/clipboard'
 import { readEditorClipboardPayload } from './application/editor-clipboard'
 import { createMainWindow } from './application/window'
+import { createRendererFailureHandler } from './application/renderer-failure'
 import { createHostPathActions } from './application/path-actions'
 import {
   ApplicationWindowLifecycle,
@@ -411,6 +412,17 @@ const applicationWindowLifecycle = new ApplicationWindowLifecycle({
   app,
   ipcMain,
   getWindow: () => editorWindow,
+  onRendererGone: createRendererFailureHandler({
+    filePath: join(workspacePersistencePaths.versionDir, 'renderer-failure.json'),
+    appVersion: desktopPackage.version,
+    getLocale: () => resolveAppLocale(localePreference, app.getLocale()),
+    showMessageBox: (window, options) => dialog.showMessageBox(window, options),
+    requestRestart: () => {
+      app.relaunch()
+      app.quit()
+    },
+    onError: (error) => console.error('Failed to record or present renderer failure:', error)
+  }),
   prepareToQuit: async () => {
     try {
       await workspaceAgentService.dispose()

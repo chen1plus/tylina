@@ -1,4 +1,4 @@
-import type { App, BrowserWindow, IpcMain } from 'electron'
+import type { App, BrowserWindow, IpcMain, RenderProcessGoneDetails } from 'electron'
 import { extname, resolve } from 'node:path'
 
 import { APPLICATION_LIFECYCLE_CHANNELS } from '@tylina/editor-host/application-lifecycle'
@@ -16,6 +16,7 @@ export class ApplicationWindowLifecycle {
   readonly #getWindow: () => BrowserWindow | null
   readonly #prepareToQuit: () => Promise<void>
   readonly #onQuitPreparationError: ((error: unknown) => void) | undefined
+  readonly #onRendererGone: ((window: BrowserWindow, details: RenderProcessGoneDetails, duringClose: boolean) => void) | undefined
   readonly #pendingOpenPaths: string[] = []
   #rendererReady = false
   #approvedWindow: BrowserWindow | null = null
@@ -29,19 +30,22 @@ export class ApplicationWindowLifecycle {
     ipcMain,
     getWindow,
     prepareToQuit = async () => undefined,
-    onQuitPreparationError
+    onQuitPreparationError,
+    onRendererGone
   }: {
     app: App
     ipcMain: IpcMain
     getWindow(): BrowserWindow | null
     prepareToQuit?(): Promise<void>
     onQuitPreparationError?(error: unknown): void
+    onRendererGone?(window: BrowserWindow, details: RenderProcessGoneDetails, duringClose: boolean): void
   }) {
     this.#app = app
     this.#ipcMain = ipcMain
     this.#getWindow = getWindow
     this.#prepareToQuit = prepareToQuit
     this.#onQuitPreparationError = onQuitPreparationError
+    this.#onRendererGone = onRendererGone
   }
 
   register(): void {
@@ -96,9 +100,14 @@ export class ApplicationWindowLifecycle {
       event.preventDefault()
       this.#requestClose(window, false)
     })
-    window.webContents.on('render-process-gone', () => {
+    window.webContents.on('render-process-gone', (_event, details) => {
       this.#rendererReady = false
       const pending = this.#pendingClose
+      try {
+        this.#onRendererGone?.(window, details, pending?.window === window || this.#quitApproved || Boolean(this.#quitPreparationPromise))
+      } catch {
+        // A diagnostic failure must not interrupt a pending close.
+      }
       if (!pending || pending.window !== window) return
       this.#pendingClose = null
       if (pending.quit) {
