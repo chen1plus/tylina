@@ -12,18 +12,18 @@ import { appendJournal, journalEvent, type JournalEntry } from './journal'
 import { createAgentWorkspace } from './workspace'
 import { createBrowserWorkspaceTools } from './tools'
 import { createBrowserAgentPrompt } from './prompt'
-import { createModelHttp, ModelHttpError } from './http'
+import { createModelHttp, ModelHttpError } from '@tylina/agent-harness/http'
 import type { runAgentTurn } from './turn'
 import type { BrowserAgentOptions } from './index'
-import type { ChatToolCall } from './protocol'
-import { createBrowserAgentUsage, projectBrowserAgentUsage, recordBrowserAgentUsage } from './usage'
-import { browserModelRequest, browserSessionConfig, type ReasoningEffort } from './session-config'
+import type { ChatToolCall } from '@tylina/agent-harness/protocol'
+import { createBrowserAgentUsage, projectBrowserAgentUsage, recordBrowserAgentUsage } from '@tylina/agent-harness/usage'
+import { modelRequest, modelSessionConfig, type ReasoningEffort } from '@tylina/agent-harness/session-config'
 import { withAgentSessionLock } from './session-lock'
 import { createBrowserAgentSessionLog } from './session-log'
 import {
   renderAgentToolContent,
   updateRenderedAgentToolImageDelivery
-} from './tool-result-content'
+} from '@tylina/agent-harness/tool-result-content'
 import { createCanonicalToolInvocation } from './tool-invocation'
 import { createAgentCompletionVerifier } from './completion-verifier'
 import { getWorkspaceAgentSkillEntrypoint } from '@tylina/editor-host/workspace-agent-skills'
@@ -84,10 +84,10 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
     session.data.updatedAt = Date.now()
     return storage.save(session.data)
   }
-  const modelInfo = (connection: Parameters<typeof browserSessionConfig>[0], data: StoredAgentSession) =>
+  const modelInfo = (connection: Parameters<typeof modelSessionConfig>[0], data: StoredAgentSession) =>
     data.modelCatalog?.baseUrl === connection?.baseUrl ? data.modelCatalog?.details?.find((item) => item.id === data.model) : undefined
-  const config = (connection: Parameters<typeof browserSessionConfig>[0], data: StoredAgentSession, models: string[]) =>
-    browserSessionConfig(connection, data, models, modelInfo(connection, data))
+  const config = (connection: Parameters<typeof modelSessionConfig>[0], data: StoredAgentSession, models: string[]) =>
+    modelSessionConfig(connection, data, models, modelInfo(connection, data))
   const connect = async (data: StoredAgentSession, discover = true): Promise<Session> => {
     data.usage ??= createBrowserAgentUsage(data.messages.length === 0)
     const connection = (await accounts.api.list()).find((entry) => entry.id === data.connectionId)
@@ -264,7 +264,7 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
         result?: ToolResult
       }>()
       try {
-        const turn: Parameters<typeof runAgentTurn>[0] = { http, connection, request: browserModelRequest(connection, session.data, modelInfo(connection, session.data)),
+        const turn: Parameters<typeof runAgentTurn>[0] = { http, connection, request: modelRequest(connection, session.data, modelInfo(connection, session.data)),
           messages: session.data.messages, tools: registry, signal, images: connection.images && modelInfo(connection, session.data)?.images !== false, checkpoint: () => save(session),
           emit(event) {
             if (event.type === 'delta' && event.delta.kind !== 'tool') {

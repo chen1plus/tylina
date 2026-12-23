@@ -1,0 +1,67 @@
+name: Agent harness contracts
+on:
+  push:
+    branches: [main, 'feature/desktop-builtin-agent']
+    paths:
+      - 'packages/agent-harness/**'
+      - 'packages/browser-host/src/agent/**'
+      - 'packages/browser-host/tests/**'
+      - 'packages/agent-tools/**'
+      - 'packages/editor-host/**'
+      - 'packages/editor/src/settings/agent-settings.tsx'
+      - 'packages/editor/src/settings/model-connections.tsx'
+      - 'packages/editor/tests/settings/model-connections.test.tsx'
+      - 'apps/desktop/src/preload/**'
+      - 'apps/desktop/src/renderer/**'
+      - 'apps/desktop/src/main/workspace-agent/**'
+      - 'apps/desktop/tests/main/workspace-agent/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/agent-harness.yml'
+  pull_request:
+    paths:
+      - 'packages/agent-harness/**'
+      - 'packages/browser-host/src/agent/**'
+      - 'packages/browser-host/tests/**'
+      - 'packages/agent-tools/**'
+      - 'packages/editor-host/**'
+      - 'packages/editor/src/settings/agent-settings.tsx'
+      - 'packages/editor/src/settings/model-connections.tsx'
+      - 'packages/editor/tests/settings/model-connections.test.tsx'
+      - 'apps/desktop/src/preload/**'
+      - 'apps/desktop/src/renderer/**'
+      - 'apps/desktop/src/main/workspace-agent/**'
+      - 'apps/desktop/tests/main/workspace-agent/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/agent-harness.yml'
+permissions:
+  contents: read
+jobs:
+  contracts:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.9.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @tylina/agent-harness typecheck
+      - run: pnpm --filter @tylina/agent-harness test
+      # These portable contracts do not require a generated WASM runtime. Full browser build and GUI acceptance are separate.
+      - run: pnpm --filter @tylina/browser-host exec vitest run tests/agent-http.test.ts tests/agent-responses-http.test.ts tests/agent-turn.test.ts tests/browser-agent-connections.test.ts tests/pi-provider.test.ts tests/model-images.test.ts tests/sdk-messages.test.ts tests/tool-result-content.test.ts tests/browser-file-tools.test.ts tests/agent-usage.test.ts tests/browser-agent-session-config.test.ts
+      - run: pnpm --filter @tylina/desktop exec tsc --noEmit -p tsconfig.build.json
+      - run: pnpm --filter @tylina/desktop exec vitest run tests/main/workspace-agent/model-connections.test.ts tests/main/workspace-agent/pi-compile-gate.test.ts tests/main/workspace-agent/pi-runtime.test.ts
+      - run: pnpm --filter @tylina/editor exec vitest run tests/settings/model-connections.test.tsx
+      - name: Build real Electron main and renderer bundles
+        if: runner.os == 'Linux'
+        run: pnpm --filter @tylina/desktop exec electron-vite build
