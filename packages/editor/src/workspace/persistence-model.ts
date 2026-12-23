@@ -239,10 +239,10 @@ export function removeDeletedWorkspacePathFromRecord({
     ...currentWithoutDocumentFileNavigationPolicy
   } = current
   const files = Object.fromEntries(
-    Object.entries(current.files).filter(([path]) => !isPathAtOrInside(path, deletedPath))
+    Object.entries(current.files).filter(([path]) => !isWorkspacePathAtOrInside(path, deletedPath))
   )
   const filePaths = (current.filePaths ?? Object.keys(current.files)).filter(
-    (path) => !isPathAtOrInside(path, deletedPath)
+    (path) => !isWorkspacePathAtOrInside(path, deletedPath)
   )
   const mainFilePath =
     nextDisk.mainFilePath && files[nextDisk.mainFilePath] ? nextDisk.mainFilePath : null
@@ -263,8 +263,8 @@ export function removeDeletedWorkspacePathFromRecord({
     }),
     ...(current.filePaths ? { filePaths } : {}),
     files,
-    ...(current.entryModes ? { entryModes: Object.fromEntries(Object.entries(current.entryModes).filter(([path]) => !isPathAtOrInside(path, deletedPath))) } : {}),
-    resources: Object.fromEntries(Object.entries(current.resources).filter(([path]) => !isPathAtOrInside(path, deletedPath)))
+    ...(current.entryModes ? { entryModes: Object.fromEntries(Object.entries(current.entryModes).filter(([path]) => !isWorkspacePathAtOrInside(path, deletedPath))) } : {}),
+    resources: Object.fromEntries(Object.entries(current.resources).filter(([path]) => !isWorkspacePathAtOrInside(path, deletedPath)))
   }
 }
 
@@ -275,17 +275,13 @@ function selectExistingWorkspaceFilePath(
   return paths.find((path): path is string => Boolean(path && files[path])) ?? null
 }
 
-function isPathAtOrInside(path: string, parentPath: string): boolean {
-  return isWorkspacePathAtOrInside(path, parentPath)
-}
-
 export function mergePersistedRecentEntries(
   entries: PersistedRecentEntry[],
   limit = WORKSPACE_RECENT_ENTRY_LIMIT
 ): PersistedRecentEntry[] {
   const entriesById = new Map<string, PersistedRecentEntry>()
   for (const entry of entries) {
-    const id = createRecentEntryId(entry)
+    const id = createPersistedRecentEntryId(entry)
     const existingEntry = entriesById.get(id)
     if (!existingEntry || existingEntry.updatedAt < entry.updatedAt) {
       entriesById.set(id, entry)
@@ -686,10 +682,6 @@ function createDocumentInteractionScopeForRecentEntry(
   entry: PersistedRecentEntry
 ): DocumentInteractionScope {
   return entry.kind === 'workspace' ? 'workspace' : 'entry'
-}
-
-function createRecentEntryId(entry: PersistedRecentEntry): string {
-  return createPersistedRecentEntryId(entry)
 }
 
 function createPersistedEditorMode(mode: EditorState['mode']): PersistedEditorMode {

@@ -552,7 +552,7 @@ function createWorkspaceSidebarRecentEntry({
 }): WorkspaceSidebarRecentEntry {
   const title = createRecentEntryTitle(entry, locale)
   return {
-    id: createWorkspaceSidebarRecentEntryId(entry),
+    id: createPersistedRecentEntryId(entry),
     kind: entry.kind,
     label: entry.label,
     title,
@@ -568,10 +568,6 @@ function createWorkspaceSidebarRecentEntry({
     isActive,
     updatedAt: entry.updatedAt
   }
-}
-
-function createWorkspaceSidebarRecentEntryId(entry: PersistedRecentEntry): string {
-  return createPersistedRecentEntryId(entry)
 }
 
 function createRecentEntryWorkspaceFileContents({
