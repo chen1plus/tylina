@@ -22,6 +22,17 @@ archives. It never modifies dependency declarations, approves notices or
 posts artifacts. The review collection is a bounded subset of both locks;
 it can include entries not selected for a particular target.
 
+## Complete native Cargo source provision
+
+The separate [native source distribution procedure](native-source-distribution.md)
+collects both complete locked Cargo vendor graphs and the exact application
+sources; release CI verifies the materials offline and includes the source
+archive with the matching stable release. It separately records exact pinned license/attribution supplements and verifies
+same-run source delivery before treating reviewed material gaps as supplied.
+The original review flags remain visible in the inventory; unrecognized or
+missing evidence still blocks publication. This is material verification, not
+an assertion of legal clearance.
+
 ## Next steps toward corresponding-source distribution
 
 - Preserve the exact original license and attribution evidence for the
